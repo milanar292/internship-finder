@@ -1,9 +1,5 @@
-name: internship_finder
-description: An app to find internships and manage applications
-
-publish_to: 'none'
-
-version: 1.0.0+1
+﻿name: internship_finder
+description: A Flutter internship finder app.
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -11,19 +7,14 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  
-  # UI & Icons
   cupertino_icons: ^1.0.2
   google_fonts: ^6.1.0
-  
-  # State Management
-  provider: ^6.1.1
-  
-  # Local Storage
-  shared_preferences: ^2.2.2
-  
-  # Date & Time
+  provider: ^6.1.2
+  sqflite: ^2.3.2
+  path: ^1.9.0
   intl: ^0.18.1
+  http: ^1.2.1
+  shared_preferences: ^2.2.3
 
 dev_dependencies:
   flutter_test:

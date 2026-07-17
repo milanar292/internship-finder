@@ -1,4 +1,7 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 import '../models/student.dart';
 import '../models/job.dart';
 import '../models/reminder.dart';
@@ -10,255 +13,215 @@ class AppProvider extends ChangeNotifier {
   List<String> _bookmarkedJobIds = [];
   List<Reminder> _reminders = [];
   List<StudyPlan> _studyPlans = [];
-  String _selectedJobType = 'All'; // All, Internship, Full-time
+  bool _isLoading = false;
+  bool _isLoadingJobs = false;
+  String _selectedJobType = 'All';
   double _minCgpaFilter = 0.0;
 
-  // Getters
   Student? get student => _student;
-  List<Job> get allJobs => _allJobs;
-  List<String> get bookmarkedJobIds => _bookmarkedJobIds;
-  List<Reminder> get reminders => _reminders;
-  List<StudyPlan> get studyPlans => _studyPlans;
+  bool get isLoading => _isLoading;
+  bool get isLoadingJobs => _isLoadingJobs;
   String get selectedJobType => _selectedJobType;
   double get minCgpaFilter => _minCgpaFilter;
+  List<Reminder> get reminders => _reminders;
+  List<StudyPlan> get studyPlans => _studyPlans;
 
-  // Computed getters
-  bool get hasProfile => _student != null;
-  
   List<Job> get eligibleJobs {
     if (_student == null) return [];
-    
     return _allJobs.where((job) {
-      bool typeMatch = _selectedJobType == 'All' || job.type == _selectedJobType;
-      bool cgpaMatch = job.minCgpa >= _minCgpaFilter;
-      bool isEligible = job.isEligible(
+      final typeMatch = _selectedJobType == 'All' || job.type == _selectedJobType;
+      final cgpaFilterMatch = job.minCgpa >= _minCgpaFilter;
+      final eligible = job.isEligible(
         studentCgpa: _student!.cgpa,
         studentSkills: _student!.skills,
         studentDegree: _student!.degree,
       );
-      
-      return typeMatch && cgpaMatch && isEligible && job.isActive;
+      return typeMatch && cgpaFilterMatch && eligible;
     }).toList();
   }
-  
-  List<Job> get bookmarkedJobs {
-    return _allJobs.where((job) => _bookmarkedJobIds.contains(job.id)).toList();
-  }
-  
-  List<Reminder> get upcomingReminders {
-    return _reminders
-        .where((r) => !r.isCompleted && r.reminderDate.isAfter(DateTime.now()))
-        .toList()
-      ..sort((a, b) => a.reminderDate.compareTo(b.reminderDate));
-  }
-  
-  List<Reminder> get overdueReminders {
-    return _reminders.where((r) => r.isOverdue).toList();
-  }
 
-  // Student methods
-  void setStudent(Student student) {
-    _student = student;
+  List<Job> get bookmarkedJobs =>
+      _allJobs.where((j) => _bookmarkedJobIds.contains(j.id)).toList();
+
+  List<Reminder> get upcomingReminders => _reminders
+      .where((r) => !r.isCompleted && r.reminderDate.isAfter(DateTime.now()))
+      .toList();
+
+  List<Reminder> get overdueReminders =>
+      _reminders.where((r) => r.isOverdue).toList();
+
+  void initializeSampleData() {
+    if (_student == null) {
+      _student = Student(
+        id: 'default_user',
+        name: 'Student',
+        email: 'student@example.com',
+        degree: 'B.Tech',
+        cgpa: 8.0,
+        skills: ['Flutter', 'Dart', 'Python'],
+        college: 'Example College',
+        graduationYear: 2025,
+      );
+    }
+    _loadFromPrefs();
+    fetchJobsFromApi();
     notifyListeners();
   }
 
-  void updateStudent(Student student) {
-    _student = student;
-    notifyListeners();
-  }
+  void initializeStudent() => initializeSampleData();
 
-  void clearStudent() {
-    _student = null;
+  Future<void> fetchJobsFromApi() async {
+    _isLoadingJobs = true;
     notifyListeners();
-  }
-
-  // Job methods
-  void setJobs(List<Job> jobs) {
-    _allJobs = jobs;
-    notifyListeners();
-  }
-
-  void addJob(Job job) {
-    _allJobs.add(job);
-    notifyListeners();
-  }
-
-  Job? getJobById(String id) {
     try {
-      return _allJobs.firstWhere((job) => job.id == id);
+      final responses = await Future.wait([
+        http.get(Uri.parse('https://remotive.com/api/remote-jobs?category=software-dev&limit=30')),
+        http.get(Uri.parse('https://remotive.com/api/remote-jobs?category=data&limit=15')),
+      ]);
+      final List<Job> fetchedJobs = [];
+      for (final response in responses) {
+        if (response.statusCode == 200) {
+          final data = jsonDecode(response.body);
+          for (final jobData in (data['jobs'] as List)) {
+            try {
+              fetchedJobs.add(_jobFromRemotive(jobData));
+            } catch (_) {}
+          }
+        }
+      }
+      _allJobs = fetchedJobs.isNotEmpty ? fetchedJobs : _sampleJobs();
     } catch (e) {
-      return null;
+      _allJobs = _sampleJobs();
     }
-  }
-
-  void setJobTypeFilter(String type) {
-    _selectedJobType = type;
+    _isLoadingJobs = false;
     notifyListeners();
   }
 
-  void setMinCgpaFilter(double cgpa) {
-    _minCgpaFilter = cgpa;
+  Job _jobFromRemotive(Map<String, dynamic> data) {
+    final tags = (data['tags'] as List? ?? []).map((t) => t.toString()).toList();
+    final titleLower = (data['title'] ?? '').toString().toLowerCase();
+    String type = titleLower.contains('intern') ? 'Internship' : 'Full-time';
+    String? salary = data['salary'];
+    if (salary != null && salary.isEmpty) salary = null;
+    return Job(
+      id: data['id'].toString(),
+      title: data['title'] ?? 'Unknown Title',
+      company: data['company_name'] ?? 'Unknown Company',
+      description: _stripHtml(data['description'] ?? ''),
+      location: data['candidate_required_location'] ?? 'Remote',
+      type: type,
+      minCgpa: 0.0,
+      requiredSkills: tags.take(5).toList(),
+      eligibleDegrees: ['Any'],
+      deadline: DateTime.now().add(const Duration(days: 30)),
+      salary: salary,
+      applyLink: data['url'],
+    );
+  }
+
+  String _stripHtml(String html) {
+    final stripped = html.replaceAll(RegExp(r'<[^>]*>'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    return stripped.length > 300 ? stripped.substring(0, 300) : stripped;
+  }
+
+  List<Job> _sampleJobs() => [
+    Job(id: '1', title: 'Flutter Developer Intern', company: 'Google', location: 'Remote', type: 'Internship', description: 'Work on Flutter mobile apps with the Google team.', requiredSkills: ['Flutter', 'Dart', 'Firebase'], eligibleDegrees: ['B.Tech', 'Any'], minCgpa: 7.5, applyLink: 'https://careers.google.com', deadline: DateTime.now().add(const Duration(days: 30)), salary: '50,000/month'),
+    Job(id: '2', title: 'Android Developer Intern', company: 'Samsung', location: 'Bangalore', type: 'Internship', description: 'Build Android apps for Samsung devices.', requiredSkills: ['Android', 'Kotlin', 'Java'], eligibleDegrees: ['B.Tech', 'Any'], minCgpa: 7.0, applyLink: 'https://samsung.com/careers', deadline: DateTime.now().add(const Duration(days: 45)), salary: '40,000/month'),
+    Job(id: '3', title: 'Full Stack Developer', company: 'Infosys', location: 'Pune', type: 'Full-time', description: 'Develop web apps using React and Node.js.', requiredSkills: ['React', 'Node.js', 'MongoDB'], eligibleDegrees: ['B.Tech', 'Any'], minCgpa: 6.5, applyLink: 'https://infosys.com/careers', deadline: DateTime.now().add(const Duration(days: 60)), salary: '8 LPA'),
+    Job(id: '4', title: 'ML Engineer Intern', company: 'Microsoft', location: 'Hyderabad', type: 'Internship', description: 'Work on machine learning models at Microsoft Research.', requiredSkills: ['Python', 'TensorFlow', 'Machine Learning'], eligibleDegrees: ['B.Tech', 'M.Tech', 'Any'], minCgpa: 8.0, applyLink: 'https://microsoft.com/careers', deadline: DateTime.now().add(const Duration(days: 20)), salary: '60,000/month'),
+    Job(id: '5', title: 'Backend Developer', company: 'Razorpay', location: 'Bangalore', type: 'Full-time', description: 'Build scalable backend services for payment transactions.', requiredSkills: ['Python', 'Django', 'PostgreSQL'], eligibleDegrees: ['B.Tech', 'Any'], minCgpa: 7.0, applyLink: 'https://razorpay.com/careers', deadline: DateTime.now().add(const Duration(days: 15)), salary: '12 LPA'),
+  ];
+
+  Future<String?> saveProfile(Student student) async {
+    _student = student;
+    await _saveToPrefs();
+    notifyListeners();
+    return null;
+  }
+
+  Future<String?> updateStudent(Student updated) async {
+    _student = updated;
+    await _saveToPrefs();
+    notifyListeners();
+    return null;
+  }
+
+  Future<String?> updateProfile(Student updated) => updateStudent(updated);
+
+  void setJobTypeFilter(String type) { _selectedJobType = type; notifyListeners(); }
+  void setMinCgpaFilter(double value) { _minCgpaFilter = value; notifyListeners(); }
+  bool isBookmarked(String jobId) => _bookmarkedJobIds.contains(jobId);
+
+  Future<void> toggleBookmark(String jobId) async {
+    _bookmarkedJobIds.contains(jobId) ? _bookmarkedJobIds.remove(jobId) : _bookmarkedJobIds.add(jobId);
+    await _saveToPrefs();
     notifyListeners();
   }
 
-  // Bookmark methods
-  void toggleBookmark(String jobId) {
-    if (_bookmarkedJobIds.contains(jobId)) {
-      _bookmarkedJobIds.remove(jobId);
-    } else {
-      _bookmarkedJobIds.add(jobId);
-    }
-    notifyListeners();
-  }
-
-  bool isBookmarked(String jobId) {
-    return _bookmarkedJobIds.contains(jobId);
-  }
-
-  // Reminder methods
-  void addReminder(Reminder reminder) {
+  Future<void> addReminder(Reminder reminder) async {
     _reminders.add(reminder);
+    await _saveToPrefs();
     notifyListeners();
   }
 
-  void updateReminder(Reminder reminder) {
-    int index = _reminders.indexWhere((r) => r.id == reminder.id);
-    if (index != -1) {
-      _reminders[index] = reminder;
-      notifyListeners();
-    }
-  }
-
-  void deleteReminder(String id) {
-    _reminders.removeWhere((r) => r.id == id);
+  Future<void> deleteReminder(String reminderId) async {
+    _reminders.removeWhere((r) => r.id == reminderId);
+    await _saveToPrefs();
     notifyListeners();
   }
 
-  void toggleReminderComplete(String id) {
-    int index = _reminders.indexWhere((r) => r.id == id);
+  Future<void> toggleReminderComplete(String reminderId) async {
+    final index = _reminders.indexWhere((r) => r.id == reminderId);
     if (index != -1) {
       _reminders[index].isCompleted = !_reminders[index].isCompleted;
+      await _saveToPrefs();
       notifyListeners();
     }
   }
 
-  // Study Plan methods
-  void addStudyPlan(StudyPlan plan) {
+  Future<void> addStudyPlan(StudyPlan plan) async {
     _studyPlans.add(plan);
+    await _saveToPrefs();
     notifyListeners();
   }
 
-  void updateStudyPlan(StudyPlan plan) {
-    int index = _studyPlans.indexWhere((p) => p.id == plan.id);
+  Future<void> deleteStudyPlan(String planId) async {
+    _studyPlans.removeWhere((p) => p.id == planId);
+    await _saveToPrefs();
+    notifyListeners();
+  }
+
+  Future<void> toggleTopicCompletion(String planId, String topic) async {
+    final index = _studyPlans.indexWhere((p) => p.id == planId);
     if (index != -1) {
-      _studyPlans[index] = plan;
+      final current = _studyPlans[index].completionStatus[topic] ?? false;
+      _studyPlans[index].completionStatus[topic] = !current;
+      await _saveToPrefs();
       notifyListeners();
     }
   }
 
-  void deleteStudyPlan(String id) {
-    _studyPlans.removeWhere((p) => p.id == id);
-    notifyListeners();
+  Future<void> _saveToPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (_student != null) prefs.setString('student', jsonEncode(_student!.toMap()));
+    prefs.setString('bookmarks', jsonEncode(_bookmarkedJobIds));
+    prefs.setString('reminders', jsonEncode(_reminders.map((r) => r.toMap()).toList()));
+    prefs.setString('studyPlans', jsonEncode(_studyPlans.map((p) => p.toMap()).toList()));
   }
 
-  void toggleTopicCompletion(String planId, String topic) {
-    int index = _studyPlans.indexWhere((p) => p.id == planId);
-    if (index != -1) {
-      _studyPlans[index].completionStatus[topic] = 
-          !(_studyPlans[index].completionStatus[topic] ?? false);
-      notifyListeners();
+  Future<void> _loadFromPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    final studentStr = prefs.getString('student');
+    if (studentStr != null) _student = Student.fromMap(jsonDecode(studentStr));
+    final bookmarksStr = prefs.getString('bookmarks');
+    if (bookmarksStr != null) _bookmarkedJobIds = List<String>.from(jsonDecode(bookmarksStr));
+    final remindersStr = prefs.getString('reminders');
+    if (remindersStr != null) {
+      _reminders = (jsonDecode(remindersStr) as List).map((r) => Reminder.fromMap(r)).toList();
     }
-  }
-
-  // Initialize with sample data
-  void initializeSampleData() {
-    _allJobs = [
-      Job(
-        id: '1',
-        title: 'Software Development Intern',
-        company: 'Google',
-        description: 'Work on cutting-edge technologies and build scalable solutions. You will collaborate with experienced engineers and contribute to real-world projects.',
-        location: 'Bangalore, India',
-        type: 'Internship',
-        minCgpa: 7.5,
-        requiredSkills: ['Flutter', 'Dart', 'Firebase'],
-        eligibleDegrees: ['B.Tech', 'B.E', 'MCA'],
-        deadline: DateTime.now().add(Duration(days: 15)),
-        salary: '₹50,000/month',
-        applyLink: 'https://google.com/careers',
-      ),
-      Job(
-        id: '2',
-        title: 'Frontend Developer',
-        company: 'Microsoft',
-        description: 'Join our team to create amazing user experiences. Work with React, TypeScript, and modern web technologies.',
-        location: 'Hyderabad, India',
-        type: 'Full-time',
-        minCgpa: 7.0,
-        requiredSkills: ['React', 'JavaScript', 'CSS'],
-        eligibleDegrees: ['B.Tech', 'B.E', 'BCA', 'MCA'],
-        deadline: DateTime.now().add(Duration(days: 20)),
-        salary: '₹12-15 LPA',
-        applyLink: 'https://microsoft.com/careers',
-      ),
-      Job(
-        id: '3',
-        title: 'Data Science Intern',
-        company: 'Amazon',
-        description: 'Analyze large datasets and build machine learning models to solve business problems.',
-        location: 'Mumbai, India',
-        type: 'Internship',
-        minCgpa: 8.0,
-        requiredSkills: ['Python', 'Machine Learning', 'SQL'],
-        eligibleDegrees: ['B.Tech', 'B.E', 'M.Tech'],
-        deadline: DateTime.now().add(Duration(days: 10)),
-        salary: '₹60,000/month',
-        applyLink: 'https://amazon.jobs',
-      ),
-      Job(
-        id: '4',
-        title: 'Mobile App Developer',
-        company: 'Flipkart',
-        description: 'Build mobile applications used by millions of users. Work with Flutter and native technologies.',
-        location: 'Bangalore, India',
-        type: 'Full-time',
-        minCgpa: 6.5,
-        requiredSkills: ['Flutter', 'Dart', 'Mobile Development'],
-        eligibleDegrees: ['B.Tech', 'B.E', 'BCA'],
-        deadline: DateTime.now().add(Duration(days: 25)),
-        salary: '₹10-12 LPA',
-        applyLink: 'https://flipkart.com/careers',
-      ),
-      Job(
-        id: '5',
-        title: 'Backend Developer Intern',
-        company: 'Zomato',
-        description: 'Work on scalable backend systems handling millions of requests. Learn from experienced engineers.',
-        location: 'Gurugram, India',
-        type: 'Internship',
-        minCgpa: 7.0,
-        requiredSkills: ['Node.js', 'MongoDB', 'REST APIs'],
-        eligibleDegrees: ['B.Tech', 'B.E', 'MCA'],
-        deadline: DateTime.now().add(Duration(days: 12)),
-        salary: '₹40,000/month',
-        applyLink: 'https://zomato.com/careers',
-      ),
-      Job(
-        id: '6',
-        title: 'Full Stack Developer',
-        company: 'Swiggy',
-        description: 'End-to-end development of features. Work with modern tech stack including React and Node.js.',
-        location: 'Bangalore, India',
-        type: 'Full-time',
-        minCgpa: 7.5,
-        requiredSkills: ['React', 'Node.js', 'MongoDB'],
-        eligibleDegrees: ['B.Tech', 'B.E', 'MCA'],
-        deadline: DateTime.now().add(Duration(days: 18)),
-        salary: '₹15-18 LPA',
-        applyLink: 'https://swiggy.com/careers',
-      ),
-    ];
-    
-    notifyListeners();
+    final studyPlansStr = prefs.getString('studyPlans');
+    if (studyPlansStr != null) {
+      _studyPlans = (jsonDecode(studyPlansStr) as List).map((p) => StudyPlan.fromMap(p)).toList();
+    }
   }
 }

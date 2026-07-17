@@ -30,13 +30,10 @@ class ProfileScreen extends StatelessWidget {
       body: SingleChildScrollView(
         child: Column(
           children: [
-            // Header
             Container(
               width: double.infinity,
               padding: EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: Colors.blue[50],
-              ),
+              decoration: BoxDecoration(color: Colors.blue[50]),
               child: Column(
                 children: [
                   CircleAvatar(
@@ -44,165 +41,65 @@ class ProfileScreen extends StatelessWidget {
                     backgroundColor: Colors.blue,
                     child: Text(
                       student.name[0].toUpperCase(),
-                      style: TextStyle(
-                        fontSize: 40,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
+                      style: TextStyle(fontSize: 40, fontWeight: FontWeight.bold, color: Colors.white),
                     ),
                   ),
                   SizedBox(height: 16),
-                  Text(
-                    student.name,
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                  Text(student.name, style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
                   SizedBox(height: 4),
-                  Text(
-                    student.email,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.grey[600],
-                    ),
-                  ),
+                  Text(student.email, style: TextStyle(fontSize: 14, color: Colors.grey[600])),
                 ],
               ),
             ),
             SizedBox(height: 24),
-            
-            // Education Info
-            _ProfileSection(
-              title: 'Education',
-              children: [
-                _ProfileItem(
-                  icon: Icons.school,
-                  label: 'College',
-                  value: student.college,
-                ),
-                _ProfileItem(
-                  icon: Icons.book,
-                  label: 'Degree',
-                  value: student.degree,
-                ),
-                _ProfileItem(
-                  icon: Icons.calendar_today,
-                  label: 'Graduation Year',
-                  value: student.graduationYear.toString(),
-                ),
-                _ProfileItem(
-                  icon: Icons.grade,
-                  label: 'CGPA',
-                  value: student.cgpa.toStringAsFixed(1),
-                ),
-              ],
-            ),
-            
-            // Contact Info
+            _ProfileSection(title: 'Education', children: [
+              _ProfileItem(icon: Icons.school, label: 'College', value: student.college),
+              _ProfileItem(icon: Icons.book, label: 'Degree', value: student.degree),
+              _ProfileItem(icon: Icons.calendar_today, label: 'Graduation Year', value: student.graduationYear.toString()),
+              _ProfileItem(icon: Icons.grade, label: 'CGPA', value: student.cgpa.toStringAsFixed(1)),
+            ]),
             if (student.phoneNumber != null)
-              _ProfileSection(
-                title: 'Contact',
-                children: [
-                  _ProfileItem(
-                    icon: Icons.phone,
-                    label: 'Phone',
-                    value: student.phoneNumber!,
-                  ),
-                ],
+              _ProfileSection(title: 'Contact', children: [
+                _ProfileItem(icon: Icons.phone, label: 'Phone', value: student.phoneNumber!),
+              ]),
+            _ProfileSection(title: 'Skills', children: [
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: student.skills.map((skill) => Chip(
+                    label: Text(skill),
+                    backgroundColor: Colors.blue[50],
+                    labelStyle: TextStyle(color: Colors.blue[700]),
+                  )).toList(),
+                ),
               ),
-            
-            // Skills
-            _ProfileSection(
-              title: 'Skills',
-              children: [
+            ]),
+            if (student.bio != null)
+              _ProfileSection(title: 'About Me', children: [
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: student.skills.map((skill) {
-                      return Chip(
-                        label: Text(skill),
-                        backgroundColor: Colors.blue[50],
-                        labelStyle: TextStyle(color: Colors.blue[700]),
-                      );
-                    }).toList(),
-                  ),
+                  child: Text(student.bio!, style: TextStyle(fontSize: 16, color: Colors.grey[700], height: 1.5)),
                 ),
-              ],
-            ),
-            
-            // Bio
-            if (student.bio != null)
-              _ProfileSection(
-                title: 'About Me',
-                children: [
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: Text(
-                      student.bio!,
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: Colors.grey[700],
-                        height: 1.5,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            
+              ]),
             SizedBox(height: 24),
-            
-            // Stats
             Padding(
               padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _StatCard(
-                      title: 'Eligible Jobs',
-                      value: provider.eligibleJobs.length.toString(),
-                      icon: Icons.work,
-                      color: Colors.blue,
-                    ),
-                  ),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: _StatCard(
-                      title: 'Bookmarked',
-                      value: provider.bookmarkedJobs.length.toString(),
-                      icon: Icons.bookmark,
-                      color: Colors.orange,
-                    ),
-                  ),
-                ],
-              ),
+              child: Row(children: [
+                Expanded(child: _StatCard(title: 'Eligible Jobs', value: provider.eligibleJobs.length.toString(), icon: Icons.work, color: Colors.blue)),
+                SizedBox(width: 12),
+                Expanded(child: _StatCard(title: 'Bookmarked', value: provider.bookmarkedJobs.length.toString(), icon: Icons.bookmark, color: Colors.orange)),
+              ]),
             ),
             SizedBox(height: 12),
             Padding(
               padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _StatCard(
-                      title: 'Reminders',
-                      value: provider.reminders.length.toString(),
-                      icon: Icons.notifications,
-                      color: Colors.green,
-                    ),
-                  ),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: _StatCard(
-                      title: 'Study Plans',
-                      value: provider.studyPlans.length.toString(),
-                      icon: Icons.menu_book,
-                      color: Colors.purple,
-                    ),
-                  ),
-                ],
-              ),
+              child: Row(children: [
+                Expanded(child: _StatCard(title: 'Reminders', value: provider.reminders.length.toString(), icon: Icons.notifications, color: Colors.green)),
+                SizedBox(width: 12),
+                Expanded(child: _StatCard(title: 'Study Plans', value: provider.studyPlans.length.toString(), icon: Icons.menu_book, color: Colors.purple)),
+              ]),
             ),
             SizedBox(height: 32),
           ],
@@ -215,7 +112,6 @@ class ProfileScreen extends StatelessWidget {
 class _ProfileSection extends StatelessWidget {
   final String title;
   final List<Widget> children;
-
   const _ProfileSection({required this.title, required this.children});
 
   @override
@@ -225,13 +121,7 @@ class _ProfileSection extends StatelessWidget {
       children: [
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Text(
-            title,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
+          child: Text(title, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
         ),
         ...children,
         SizedBox(height: 16),
@@ -244,45 +134,24 @@ class _ProfileItem extends StatelessWidget {
   final IconData icon;
   final String label;
   final String value;
-
-  const _ProfileItem({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
+  const _ProfileItem({required this.icon, required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        children: [
-          Icon(icon, color: Colors.grey[600], size: 24),
-          SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey[600],
-                  ),
-                ),
-                SizedBox(height: 4),
-                Text(
-                  value,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+      child: Row(children: [
+        Icon(icon, color: Colors.grey[600], size: 24),
+        SizedBox(width: 16),
+        Expanded(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+            SizedBox(height: 4),
+            Text(value, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          ],
+        )),
+      ]),
     );
   }
 }
@@ -292,13 +161,7 @@ class _StatCard extends StatelessWidget {
   final String value;
   final IconData icon;
   final Color color;
-
-  const _StatCard({
-    required this.title,
-    required this.value,
-    required this.icon,
-    required this.color,
-  });
+  const _StatCard({required this.title, required this.value, required this.icon, required this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -307,37 +170,19 @@ class _StatCard extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Icon(icon, color: color, size: 32),
-            SizedBox(height: 8),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: color,
-              ),
-            ),
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 12,
-                color: Colors.grey[600],
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
+        child: Column(children: [
+          Icon(icon, color: color, size: 32),
+          SizedBox(height: 8),
+          Text(value, style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: color)),
+          Text(title, style: TextStyle(fontSize: 12, color: Colors.grey[600]), textAlign: TextAlign.center),
+        ]),
       ),
     );
   }
 }
 
-// Edit Profile Screen
 class EditProfileScreen extends StatefulWidget {
   final Student student;
-
   const EditProfileScreen({Key? key, required this.student}) : super(key: key);
 
   @override
@@ -356,35 +201,19 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late double _cgpa;
   late List<String> _selectedSkills;
 
-  final List<String> _degreeOptions = [
-    'B.Tech',
-    'B.E',
-    'BCA',
-    'MCA',
-    'M.Tech',
-    'B.Sc',
-    'M.Sc',
-    'Other'
-  ];
+  final List<String> _degreeOptions = ['B.Tech', 'B.E', 'BCA', 'MCA', 'M.Tech', 'B.Sc', 'M.Sc', 'Other'];
 
   final List<String> _skillOptions = [
-    'Flutter',
-    'Dart',
-    'React',
-    'JavaScript',
-    'Python',
-    'Java',
-    'Node.js',
-    'MongoDB',
-    'Firebase',
-    'SQL',
-    'Machine Learning',
-    'Data Science',
-    'UI/UX',
-    'Mobile Development',
-    'REST APIs',
-    'Git',
+    'Flutter', 'Dart', 'React', 'JavaScript', 'Python', 'Java',
+    'Node.js', 'MongoDB', 'Firebase', 'SQL', 'Machine Learning',
+    'Data Science', 'UI/UX', 'Mobile Development', 'REST APIs', 'Git',
   ];
+
+  // Generate years from 5 years ago to 6 years in the future
+  List<int> get _yearOptions {
+    final currentYear = DateTime.now().year;
+    return List.generate(12, (i) => currentYear - 5 + i);
+  }
 
   @override
   void initState() {
@@ -394,10 +223,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _phoneController = TextEditingController(text: widget.student.phoneNumber ?? '');
     _collegeController = TextEditingController(text: widget.student.college);
     _bioController = TextEditingController(text: widget.student.bio ?? '');
-    _selectedDegree = widget.student.degree;
-    _graduationYear = widget.student.graduationYear;
+    _selectedDegree = _degreeOptions.contains(widget.student.degree) ? widget.student.degree : 'Other';
     _cgpa = widget.student.cgpa;
     _selectedSkills = List.from(widget.student.skills);
+
+    // Ensure graduation year is in the valid range
+    final years = _yearOptions;
+    _graduationYear = years.contains(widget.student.graduationYear)
+        ? widget.student.graduationYear
+        : years.last;
   }
 
   @override
@@ -421,8 +255,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   prefixIcon: Icon(Icons.person),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                validator: (value) =>
-                    value?.isEmpty ?? true ? 'Required' : null,
+                validator: (value) => value?.isEmpty ?? true ? 'Required' : null,
               ),
               SizedBox(height: 16),
               TextFormField(
@@ -432,8 +265,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   prefixIcon: Icon(Icons.email),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                validator: (value) =>
-                    value?.isEmpty ?? true ? 'Required' : null,
+                validator: (value) => value?.isEmpty ?? true ? 'Required' : null,
               ),
               SizedBox(height: 16),
               TextFormField(
@@ -452,8 +284,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   prefixIcon: Icon(Icons.school),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                validator: (value) =>
-                    value?.isEmpty ?? true ? 'Required' : null,
+                validator: (value) => value?.isEmpty ?? true ? 'Required' : null,
               ),
               SizedBox(height: 16),
               DropdownButtonFormField<String>(
@@ -463,9 +294,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   prefixIcon: Icon(Icons.library_books),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                items: _degreeOptions
-                    .map((d) => DropdownMenuItem(value: d, child: Text(d)))
-                    .toList(),
+                items: _degreeOptions.map((d) => DropdownMenuItem(value: d, child: Text(d))).toList(),
                 onChanged: (value) => setState(() => _selectedDegree = value!),
               ),
               SizedBox(height: 16),
@@ -476,15 +305,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   prefixIcon: Icon(Icons.calendar_today),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                items: List.generate(
-                  6,
-                  (i) => DateTime.now().year + i,
-                ).map((year) => DropdownMenuItem(value: year, child: Text('$year'))).toList(),
+                items: _yearOptions.map((year) => DropdownMenuItem(value: year, child: Text('$year'))).toList(),
                 onChanged: (value) => setState(() => _graduationYear = value!),
               ),
               SizedBox(height: 16),
-              Text('CGPA: ${_cgpa.toStringAsFixed(1)}',
-                  style: TextStyle(fontSize: 16)),
+              Text('CGPA: ${_cgpa.toStringAsFixed(1)}', style: TextStyle(fontSize: 16)),
               Slider(
                 value: _cgpa,
                 min: 0,
@@ -534,12 +359,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   onPressed: _saveProfile,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.blue,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                  child: Text('Save Changes',
-                      style: TextStyle(fontSize: 18, color: Colors.white)),
+                  child: Text('Save Changes', style: TextStyle(fontSize: 18, color: Colors.white)),
                 ),
               ),
             ],
@@ -560,16 +382,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         graduationYear: _graduationYear,
         cgpa: _cgpa,
         skills: _selectedSkills,
-        phoneNumber:
-            _phoneController.text.isEmpty ? null : _phoneController.text,
+        phoneNumber: _phoneController.text.isEmpty ? null : _phoneController.text,
         bio: _bioController.text.isEmpty ? null : _bioController.text,
       );
 
-      Provider.of<AppProvider>(context, listen: false)
-          .updateStudent(updatedStudent);
+      Provider.of<AppProvider>(context, listen: false).updateStudent(updatedStudent);
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Profile updated successfully!')),
+      );
+    } else if (_selectedSkills.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Please select at least one skill')),
       );
     }
   }

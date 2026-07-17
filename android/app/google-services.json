@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "854259155892",
+    "project_id": "voie-d0dfd",
+    "storage_bucket": "voie-d0dfd.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:854259155892:android:5ff83f8283b3c527f4e8e1",
+        "android_client_info": {
+          "package_name": "com.example.internship_finder"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDCfBsvzH0wTons4Jy4i9y96-Y3RoAGTMc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
